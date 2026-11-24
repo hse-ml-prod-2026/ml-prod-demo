@@ -1,0 +1,16 @@
+.git
+.venv
+.pytest_cache
+**/__pycache__
+**/*.pyc
+data
+training
+tests
+golden
+docs
+*.md
+*.csv
+*.log
+.venv-s01
+artifacts/dependency-audit
+artifacts/s01-release

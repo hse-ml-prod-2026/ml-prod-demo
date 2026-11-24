@@ -1,0 +1,36 @@
+# Исходный исторический период (S01). Только синтетические данные.
+schema_version: 1
+generator_version: taxi-sim-v1
+seed: 260120
+clock:
+  synthetic_epoch_utc: "2030-01-01T00:00:00+00:00"
+  label_delay_hours_min: 24
+  label_delay_hours_max: 72
+population:
+  trips_per_day: 400
+  aggregators:
+    A: 0.38
+    B: 0.27
+    C: 0.35
+  areas:
+    north: 0.33
+    center: 0.37
+    south: 0.30
+  background_zero_fraction: 0.01
+  ordinary_distance_min_km: 0.6
+  ordinary_distance_max_km: 36.0
+  southern_long_trip_fraction: 0.30
+  southern_long_trip_min_km: 19.0
+  southern_long_trip_max_km: 35.0
+  duration_noise_std_min: 1.9
+  southern_long_extra_noise_std_min: 2.2
+  southern_long_penalty_min: 6.0
+  southern_long_penalty_per_km: 1.65
+scenarios:
+  historical:
+    first_day: 1
+    last_day: 90
+split:
+  train_last_day: 54
+  holdout_last_day: 72
+  reserve_last_day: 90
