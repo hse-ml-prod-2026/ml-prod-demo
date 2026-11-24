@@ -169,7 +169,7 @@ def main():
                   "uv_lock_sha256": digest(ROOT / "uv.lock"), "build_info": build_info,
                   "build_info_sha256": digest(INFO), "images": {"good": good, "broken": broken},
                   "pytest": pytest_output, "parity": results, "trace": traces,
-                  "note": "image_id — локальный digest конфигурации, не registry manifest digest; repo_digests могут отсутствовать. Тег Git не создан."}
+                  "note": "image_id и repo_digests — значения Id и RepoDigests из docker image inspect; тип digest зависит от представления образа. Наличие RepoDigests не подтверждает публикацию в registry. Тег Git не создан."}
         # Сохраняем именно испытанные байты для показа после повторного обучения.
         shutil.copy2(ARTIFACTS / "model.joblib", EVIDENCE / "model.joblib")
         shutil.copy2(INFO, EVIDENCE / "build-info.json")
