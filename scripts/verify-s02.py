@@ -11,6 +11,7 @@ from fractions import Fraction
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import time
 from uuid import uuid4
+from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "artifacts"
@@ -41,6 +43,7 @@ ALLOWED = {
     "training/candidates.py", "tests/acceptance.py", "tests/test_acceptance.py",
     "tests/test_verify_s02.py", "scripts/verify-s02.py",
     "experiments/reports/s02-preflight.md", "experiments/reports/s02-validation.md",
+    "examples/s02/test_acceptance.py",
 }
 CHECK_IDS = {"overall", "baseline_gain", "slice/short", "slice/long", "slice/south/long", "INV", "DIR", "MFT"}
 
@@ -69,15 +72,56 @@ def write_json(path, value):
     tmp.replace(path)
 
 
-def run(*args, expected=0, log=None):
+def run(*args, expected=0, log=None, env=None):
     """Сохраняем объединённый stdout/stderr даже при ненулевом коде."""
-    p = subprocess.run(args, cwd=ROOT, text=True, encoding="utf-8", errors="replace",
+    p = subprocess.run(args, cwd=ROOT, env=env, text=True, encoding="utf-8", errors="replace",
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if log is not None:
         log.write_text(f"$ {' '.join(map(str, args))}\n{p.stdout}\nexit={p.returncode}\n", encoding="utf-8")
         print(p.stdout, end="", flush=True)
     require(p.returncode == expected, f"Команда {args}: код {p.returncode}, ожидался {expected}; {log or p.stdout[-2000:]}")
     return p.stdout.strip()
+
+
+TEACHING_CONDITIONS = {
+    "test_e5": "E5", "test_baseline_gain": "baseline_gain",
+    "test_slice_short": "short", "test_slice_long": "long",
+    "test_slice_south_long": "south/long", "test_inv": "INV",
+    "test_dir": "DIR", "test_mft": "MFT",
+}
+
+
+def check_teaching_xml(path, candidate):
+    """Код 1 pytest недостаточен: должны упасть именно шесть условий, без ERROR."""
+    require(candidate in ("v1", BAD), "Неизвестный учебный кандидат")
+    cases = ET.parse(path).getroot().findall(".//testcase")
+    names = [c.get("name") for c in cases]
+    require(len(names) == len(TEACHING_CONDITIONS) and set(names) == set(TEACHING_CONDITIONS),
+            "Учебный пример должен выполнить ровно восемь тестов")
+    expected_failed = set() if candidate == "v1" else set(TEACHING_CONDITIONS) - {"test_inv", "test_dir"}
+    failed = set()
+    for case in cases:
+        name = case.get("name")
+        require(case.find("error") is None and case.find("skipped") is None,
+                f"Учебный тест {name} не был корректно выполнен")
+        failure = case.find("failure")
+        if failure is not None:
+            require(f"S02 condition: {TEACHING_CONDITIONS[name]}" in failure.get("message", ""),
+                    f"Техническая ошибка вместо нарушения учебного условия {name}")
+            failed.add(name)
+    require(failed == expected_failed, f"Неожиданные нарушения учебных тестов: {sorted(failed)}")
+    return {"candidate": candidate, "passed": len(names) - len(failed),
+            "failed": len(failed), "failed_tests": sorted(failed)}
+
+
+def teaching_run(candidate, url, evidence):
+    label = "teaching-" + candidate
+    report = evidence / f"{label}.xml"
+    env = {**os.environ, "S02_CANDIDATE": candidate, "S02_URL": url}
+    run(sys.executable, "-m", "pytest", "-q", "-s", "--tb=line",
+        "examples/s02/test_acceptance.py", "--junitxml", str(report),
+        expected=0 if candidate == "v1" else 1, log=evidence / f"{label}.log", env=env)
+    return check_teaching_xml(report, candidate)
 
 
 def clean_commit():
@@ -348,6 +392,11 @@ def main():
             require(report["build_info_sha256"] == containers[key]["artifact_sha256"]["build-info.json"]
                     and report["model_info"]["model_artifact_sha256"] == containers[key]["artifact_sha256"]["model.joblib"],
                     "Отчёт не связан с испытанным контейнером и артефактом")
+        record["stage"] = "teaching_example"
+        record["teaching_example"] = {
+            "v1": teaching_run("v1", urls["good"], evidence),
+            "no_distance": teaching_run(BAD, urls["no_distance"], evidence),
+        }
         freeze = ART / "acceptance/holdout-freeze.json"
         require(read_json(freeze) == good["holdout_freeze"], "Запись фиксации изменилась")
         run("git", "merge-base", "--is-ancestor", good["holdout_freeze"]["first_git_commit"], commit)

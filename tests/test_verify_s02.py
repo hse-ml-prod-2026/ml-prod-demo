@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+from xml.etree import ElementTree as ET
 
 import pytest
 
@@ -119,6 +120,46 @@ def test_environment_failure_never_creates_release_or_opens_holdout(tmp_path,mon
     assert not (root/"artifacts/acceptance/holdout-freeze.json").exists()
 
 
+
+def teaching_xml(path, candidate, problem=None):
+    suite = ET.Element("testsuite")
+    for name, condition in v.TEACHING_CONDITIONS.items():
+        if problem == "missing" and name == "test_inv":
+            continue
+        case = ET.SubElement(suite, "testcase", name=name)
+        if problem == "error" and name == "test_mft":
+            ET.SubElement(case, "error", message="fixture HTTP error")
+        elif problem == "skipped" and name == "test_inv":
+            ET.SubElement(case, "skipped", message="fixture skip")
+        elif candidate == v.BAD and name not in {"test_inv", "test_dir"}:
+            message = "technical failure" if problem == "technical" and name == "test_mft" else f"AssertionError: S02 condition: {condition}"
+            ET.SubElement(case, "failure", message=message)
+    ET.ElementTree(suite).write(path, encoding="utf-8")
+
+
+@pytest.mark.parametrize("candidate,counts", [("v1", (8,0)), (v.BAD,(2,6))])
+def test_teaching_report_exact_outcomes(tmp_path, candidate, counts):
+    p = tmp_path / "teaching.xml"
+    teaching_xml(p, candidate)
+    r = v.check_teaching_xml(p, candidate)
+    assert (r["passed"], r["failed"]) == counts
+
+
+@pytest.mark.parametrize("problem", ["missing", "error", "skipped", "technical"])
+def test_teaching_report_blocks_invalid_execution(tmp_path, problem):
+    p = tmp_path / "teaching.xml"
+    teaching_xml(p, v.BAD, problem)
+    with pytest.raises(RuntimeError):
+        v.check_teaching_xml(p, v.BAD)
+
+
+def test_teaching_report_blocks_unexpected_success(tmp_path):
+    p = tmp_path / "teaching.xml"
+    teaching_xml(p, "v1")
+    with pytest.raises(RuntimeError):
+        v.check_teaching_xml(p, v.BAD)
+
+
 @pytest.mark.parametrize("fail_before_holdout", [False, True])
 def test_orchestration_order_and_evidence_on_fixtures(tmp_path, monkeypatch, fail_before_holdout):
     """Simulate the complete sequence, including failure before real data could be opened."""
@@ -159,11 +200,16 @@ def test_orchestration_order_and_evidence_on_fixtures(tmp_path, monkeypatch, fai
         r=report(candidate); r["build_info_sha256"]=v.digest((art if candidate=="v1" else bad_dir)/"build-info.json")
         r["model_info"]["model_artifact_sha256"]=v.digest((art if candidate=="v1" else bad_dir)/"model.joblib")
         return r
+    def teaching(candidate,url,evidence):
+        assert [c[2] for c in calls if c[:2]==("acceptance","holdout")]==["v1",v.BAD,"v1"]
+        calls.append(("teaching",candidate))
+        p=evidence/(candidate+"-teaching.xml"); teaching_xml(p,candidate)
+        return v.check_teaching_xml(p,candidate)
     helper=SimpleNamespace(verify_audit=lambda:{"uv":"uv 0.13.9","python":sys.version.split()[0]},
                            inspect_image=lambda tag:{"image_id":tag}, check=check)
     for k,value in {"ROOT":root,"ART":art,"OUT":out,"S01_HASHES":{},"clean_commit":lambda:"commit",
                     "s01_helpers":lambda:helper,"run":run,"start_container":start,"verify_container_artifact":hashes,
-                    "verify_trace":trace,"acceptance_run":acceptance}.items():
+                    "verify_trace":trace,"acceptance_run":acceptance,"teaching_run":teaching}.items():
         monkeypatch.setattr(v,k,value)
     monkeypatch.setattr(sys,"argv",["verify-s02.py","--holdout"])
     monkeypatch.setattr(sys,"prefix",str(root/".venv"))
@@ -177,6 +223,9 @@ def test_orchestration_order_and_evidence_on_fixtures(tmp_path, monkeypatch, fai
         v.main()
         result=v.read_json(out/"release.json")
         assert result["status"]=="PASS" and result["stage"]=="complete"
+        assert result["teaching_example"]["v1"]["passed"]==8
+        assert result["teaching_example"]["no_distance"]["failed"]==6
+        assert [c[1] for c in calls if c[0]=="teaching"]==["v1",v.BAD]
         assert [c[2] for c in calls if c[:2]==("acceptance","holdout")]==["v1",v.BAD,"v1"]
         assert (root/result["run_dir"]/"v1/model.joblib").read_bytes()==b"v1"
     assert (art/"s01-release/release.json").read_text()=="historical"
