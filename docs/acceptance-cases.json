@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "mft_reference": "Синтетические контрольные значения без шума: 3.3 + 1.68 * distance_km + 2.5 (center, 10:00, A). Не измерения реальных поездок и не прогнозы кандидата.",
+  "inv": [
+    {"request_id": "s02-inv-01", "distance_km": 12.4, "hour": 9, "pickup_area": "center", "aggregator": "B"},
+    {"request_id": "s02-inv-02", "distance_km": 12.4, "hour": 9, "pickup_area": "center", "aggregator": "B"}
+  ],
+  "dir": [
+    {"request_id": "s02-dir-01", "distance_km": 2.0, "hour": 10, "pickup_area": "center", "aggregator": "A"},
+    {"request_id": "s02-dir-02", "distance_km": 5.0, "hour": 10, "pickup_area": "center", "aggregator": "A"},
+    {"request_id": "s02-dir-03", "distance_km": 10.0, "hour": 10, "pickup_area": "center", "aggregator": "A"},
+    {"request_id": "s02-dir-04", "distance_km": 15.0, "hour": 10, "pickup_area": "center", "aggregator": "A"}
+  ],
+  "mft": [
+    {"input": {"request_id": "s02-mft-01", "distance_km": 2.0, "hour": 10, "pickup_area": "center", "aggregator": "A"}, "expected_min": 9.16},
+    {"input": {"request_id": "s02-mft-02", "distance_km": 3.0, "hour": 10, "pickup_area": "center", "aggregator": "A"}, "expected_min": 10.84},
+    {"input": {"request_id": "s02-mft-03", "distance_km": 4.0, "hour": 10, "pickup_area": "center", "aggregator": "A"}, "expected_min": 12.52}
+  ]
+}

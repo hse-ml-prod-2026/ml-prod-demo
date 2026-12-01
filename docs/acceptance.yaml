@@ -1,0 +1,25 @@
+# S02: условия учебной приёмки, согласованные по внутренней валидации train.
+# Пороги не изменяются после первого независимого прогона. Не являются промышленным SLA.
+schema_version: 1
+policy_id: taxi-acceptance-v1
+metric:
+  name: E5
+  absolute_error_gt_min: 5
+  prediction_decimals: 1
+  target_decimals: 3
+baseline: area-mean-v1
+# Все числовые ограничения в процентах / процентных пунктах, а не долях.
+max_e5_percent: 35
+min_improvement_pp: 20
+slices:
+  long_trip_min_km: 19
+  min_count: 100
+  required_max_e5_percent:
+    short: 30
+    long: 70
+    south/long: 70
+behavior:
+  inv_tolerance_min: 0.05
+  dir: nondecreasing
+  mft_max_error_min: 3
+  cases: docs/acceptance-cases.json
