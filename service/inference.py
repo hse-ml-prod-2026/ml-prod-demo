@@ -1,4 +1,4 @@
-"""Загрузка и проверка доверенного артефакта; одна сохраненная Pipeline."""
+"""Загрузка доверенного комплекта: сохранённая Pipeline и запасной оценщик."""
 from __future__ import annotations
 
 import hashlib
@@ -13,6 +13,9 @@ import joblib
 import pandas as pd
 from sklearn.pipeline import Pipeline
 
+from service.fallback import AreaFallback, load_fallback
+
+CODE_STAGE = "s03"
 FEATURES = ("distance_km", "hour", "pickup_area", "aggregator")
 
 
@@ -31,8 +34,11 @@ def serving_source_digest(root: Path) -> str:
 class Runtime:
     model: Pipeline
     info: dict[str, Any]
+    fallback: AreaFallback
 
     def predict(self, features: dict[str, Any]) -> float:
+        if features["distance_km"] is None:
+            raise ValueError("Явный null должен обрабатываться запасным маршрутом")
         frame = pd.DataFrame([{key: features[key] for key in FEATURES}], columns=list(FEATURES))
         return round(float(self.model.predict(frame)[0]), 1)
 
@@ -53,14 +59,15 @@ def load_runtime(artifact_dir: Path, source_root: Path | None = None) -> Runtime
     for name in ("scikit-learn", "numpy", "pandas", "joblib", "scipy"):
         if expected_packages.get(name) != version(name):
             raise RuntimeError(f"Версия зависимости {name} не соответствует сохраненному окружению")
-    if info.get("code_version") != f"s01+{info['serving_source_sha256'][:8]}":
+    if info.get("code_version") != f"{CODE_STAGE}+{info['serving_source_sha256'][:8]}":
         raise RuntimeError("code_version не связан с контрольной суммой исходников")
     # joblib/pickle разрешено загружать только из доверенного локального пути.
     # Совпадение хеша с локальным build-info.json не доказывает подлинность.
 
+    fallback = load_fallback(artifact_dir, info)
     model = joblib.load(model_path)
     if not isinstance(model, Pipeline):
         raise RuntimeError("Ожидалась сохраненная Pipeline")
     if list(model.feature_names_in_) != list(FEATURES):
         raise RuntimeError("Порядок полей конвейера отличается от контракта")
-    return Runtime(model=model, info=info)
+    return Runtime(model=model, info=info, fallback=fallback)

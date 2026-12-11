@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-build --python /usr/local/bin/python
 COPY service/ ./service/
-COPY artifacts/model.joblib artifacts/build-info.json ./artifacts/
+COPY artifacts/model.joblib artifacts/build-info.json artifacts/baseline.json ./artifacts/
 RUN python -c "from pathlib import Path; from service.inference import load_runtime; r=load_runtime(Path('/app/artifacts')); print(r.info['model_version'])"
 USER 10001:10001
 EXPOSE 8000

@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-build --python /usr/local/bin/python
 COPY service/ ./service/
-COPY artifacts/model.joblib artifacts/build-info.json ./artifacts/
+COPY artifacts/model.joblib artifacts/build-info.json artifacts/baseline.json ./artifacts/
 COPY experiments/parity-bug/broken_app.py ./broken_app.py
 RUN python -c "from pathlib import Path; from service.inference import load_runtime; load_runtime(Path('/app/artifacts'))"
 USER 10001:10001

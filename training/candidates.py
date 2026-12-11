@@ -16,7 +16,8 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from training.baseline import ROOT, read_training
 from training.train import FEATURES, sha256_file
-from service.inference import serving_source_digest
+from service.inference import CODE_STAGE, serving_source_digest
+from training.release import package_fallback
 
 BAD_VERSION = "v1-no-distance"
 BAD_DIR = ROOT / "artifacts/candidates" / BAD_VERSION
@@ -46,8 +47,9 @@ def save_candidate(artifact_dir: Path, pipeline: Pipeline, x: pd.DataFrame,
     joblib.dump(model, model_path, compress=3)
     serving_sha = serving_source_digest(ROOT)
     info = {
+        **package_fallback(artifact_dir, x, y, manifest),
         "model_version": model_version,
-        "code_version": f"s01+{serving_sha[:8]}",  # код обслуживания не изменён
+        "code_version": f"{CODE_STAGE}+{serving_sha[:8]}",  # текущий код обслуживания
         "prep_version": "pipeline-no-distance-v1" if model_version == BAD_VERSION else "pipeline-v1",
         "python_version": f"{sys.version_info.major}.{sys.version_info.minor}",
         "python_full_version": sys.version.split()[0],

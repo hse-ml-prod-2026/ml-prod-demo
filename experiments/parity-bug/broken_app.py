@@ -15,9 +15,15 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from pydantic import Field
 from service.inference import load_runtime
 from service.schema import PredictionRequest, PredictionResponse
 from service.app import log_prediction, validation_error, PROJECT_ROOT
+
+
+class LegacyPredictionRequest(PredictionRequest):
+    """Исторический эксперимент S01 не принимает явный null."""
+    distance_km: float = Field(strict=True, ge=0, le=200)
 
 
 @asynccontextmanager
@@ -39,7 +45,7 @@ def health(request: Request) -> dict:
 
 
 @app.post("/predict", response_model=PredictionResponse)
-async def predict(payload: PredictionRequest, request: Request) -> PredictionResponse:
+async def predict(payload: LegacyPredictionRequest, request: Request) -> PredictionResponse:
     runtime = request.app.state.runtime
     request_id = payload.request_id or str(uuid4())
     raw_features = payload.model_dump(exclude={"request_id"})

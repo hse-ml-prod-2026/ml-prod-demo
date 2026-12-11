@@ -1,6 +1,4 @@
-"""Минимальный контракт s01. Обработка мягкого пропуска появится на s03,
-правило нулевого расстояния — после учебного инцидента s08.
-"""
+"""Контракт S03: обязательное расстояние может быть явно неизвестным (null)."""
 from __future__ import annotations
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,7 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class PredictionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    distance_km: float = Field(strict=True, ge=0, le=200, description="Расстояние, км. На s01 ноль допустим")
+    # Нет default=None: отсутствие ключа остаётся нарушением контракта.
+    distance_km: float | None = Field(strict=True, ge=0, le=200,
+                                     description="Расстояние, км; null — запасной ответ; ноль допустим")
     hour: int = Field(strict=True, ge=0, le=23)
     pickup_area: Literal["north", "center", "south"]
     aggregator: Literal["A", "B", "C"]

@@ -22,6 +22,8 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from service.inference import CODE_STAGE
+
 FEATURES = ["distance_km", "hour", "pickup_area", "aggregator"]
 TARGET = "actual_duration_min"
 MODEL_VERSION = "v1"
@@ -133,10 +135,15 @@ def train(*, historical: Path, manifest_path: Path, artifact_dir: Path,
     model_path = artifact_dir / "model.joblib"
     joblib.dump(pipeline, model_path, compress=3)
     root = Path(__file__).resolve().parents[1]
-    # Версия исходников привязана к sha256 для локальной сборки, а на публикации к тегу s01.
+    # Локальный импорт: training.baseline использует функции этого модуля.
+    from training.release import package_fallback
+    fallback_info = package_fallback(artifact_dir, x, y, manifest)
+    serving_sha = _source_digest(root)
+    # Новая версия обслуживающего кода; рецепт обучения v1 не меняется.
     info = {
+        **fallback_info,
         "model_version": MODEL_VERSION,
-        "code_version": f"s01+{_source_digest(root)[:8]}",
+        "code_version": f"{CODE_STAGE}+{serving_sha[:8]}",
         "prep_version": PREP_VERSION,
         "python_version": f"{sys.version_info.major}.{sys.version_info.minor}",
         "python_full_version": sys.version.split()[0],
@@ -145,7 +152,7 @@ def train(*, historical: Path, manifest_path: Path, artifact_dir: Path,
         "data_version": manifest["dataset_version"],
         "training_data_sha256": manifest["data_file_sha256"],
         "model_artifact_sha256": sha256_file(model_path),
-        "serving_source_sha256": _source_digest(root),
+        "serving_source_sha256": serving_sha,
         "training_source_sha256": sha256_file(Path(__file__)),
         "golden_inputs_sha256": sha256_file(golden_inputs),
         "golden_expected_sha256": sha256_file(golden_expected),
@@ -162,7 +169,7 @@ def train(*, historical: Path, manifest_path: Path, artifact_dir: Path,
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Обучение и фиксация эталона S01")
+    parser = argparse.ArgumentParser(description="Обучение v1 и упаковка артефактов текущего состояния")
     parser.add_argument("--historical", type=Path, default=Path("data/generated/historical.csv"))
     parser.add_argument("--manifest", type=Path, default=Path("data/generated/manifest.json"))
     parser.add_argument("--artifacts", type=Path, default=Path("artifacts"))

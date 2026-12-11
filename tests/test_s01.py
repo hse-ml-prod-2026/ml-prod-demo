@@ -95,7 +95,9 @@ def test_request_id_and_basic_validation():
         assert good.json()["request_id"]
         bad = client.post("/predict",json={**payload,"aggregator":"D","request_id":"wrong-agg"})
         assert bad.status_code==422 and bad.json()["request_id"]=="wrong-agg"
-        assert client.post("/predict",json={**payload,"distance_km":None}).status_code==422
+        # S03 разрешает явный null, но по-прежнему требует ключ distance_km.
+        missing = {key: value for key, value in payload.items() if key != "distance_km"}
+        assert client.post("/predict", json=missing).status_code == 422
         assert client.post("/predict",json={**payload,"hour":24}).status_code==422
         assert client.post("/predict",json={**payload,"hour":"9"}).status_code==422
         assert client.post("/predict",json={**payload,"hour":True}).status_code==422
